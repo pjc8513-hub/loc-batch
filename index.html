@@ -420,10 +420,10 @@
 
     function marcXmlToIso2709(xmlText) {
       const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const recordEl = doc.querySelector("record");
+      const recordEl = doc.getElementsByTagNameNS("*", "record")[0];
       if (!recordEl) throw new Error("No <record> element in MARCXML");
 
-      const leaderText = (recordEl.querySelector("leader")?.textContent || "00000nz  a2200000n  4500")
+      const leaderText = (recordEl.getElementsByTagNameNS("*", "leader")[0]?.textContent || "00000nz  a2200000n  4500")
         .padEnd(24, " ").slice(0, 24);
 
       const dirParts = [];
@@ -431,7 +431,7 @@
       let currentPos = 0;
 
       // Control fields (001–009)
-      recordEl.querySelectorAll("controlfield").forEach((cf) => {
+      Array.from(recordEl.getElementsByTagNameNS("*", "controlfield")).forEach((cf) => {
         const tag = (cf.getAttribute("tag") || "000").padStart(3, "0").slice(0, 3);
         const bytes = concatBytes([encoder.encode(cf.textContent || ""), new Uint8Array([FT])]);
         const entry = tag + String(bytes.length).padStart(4, "0") + String(currentPos).padStart(5, "0");
@@ -441,13 +441,13 @@
       });
 
       // Data fields (010–999)
-      recordEl.querySelectorAll("datafield").forEach((df) => {
+      Array.from(recordEl.getElementsByTagNameNS("*", "datafield")).forEach((df) => {
         const tag = (df.getAttribute("tag") || "000").padStart(3, "0").slice(0, 3);
         const ind1 = (df.getAttribute("ind1") || " ").slice(0, 1);
         const ind2 = (df.getAttribute("ind2") || " ").slice(0, 1);
         const chunks = [encoder.encode(ind1 + ind2)];
 
-        df.querySelectorAll("subfield").forEach((sf) => {
+        Array.from(df.getElementsByTagNameNS("*", "subfield")).forEach((sf) => {
           const code = (sf.getAttribute("code") || "a").slice(0, 1);
           chunks.push(new Uint8Array([US]), encoder.encode(code + (sf.textContent || "")));
         });
@@ -494,7 +494,7 @@
         const hit = selectedRows[i].selectedHit;
         statusText.textContent = `Fetching MARCXML ${i + 1} of ${selectedRows.length}: ${hit.token}`;
         try {
-          const marcXmlUrl = new URL(`${hit.uri}.marcxml`);
+          const marcXmlUrl = new URL(`${hit.uri}.marcxml.xml`);
           if (marcXmlUrl.hostname.toLowerCase() === "id.loc.gov") {
             marcXmlUrl.protocol = "https:";
           }
