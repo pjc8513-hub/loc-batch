@@ -494,7 +494,11 @@
         const hit = selectedRows[i].selectedHit;
         statusText.textContent = `Fetching MARCXML ${i + 1} of ${selectedRows.length}: ${hit.token}`;
         try {
-          const res = await fetch(`${hit.uri}.marcxml`);
+          const marcXmlUrl = new URL(`${hit.uri}.marcxml`);
+          if (marcXmlUrl.hostname.toLowerCase() === "id.loc.gov") {
+            marcXmlUrl.protocol = "https:";
+          }
+          const res = await fetch(marcXmlUrl);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const xmlText = await res.text();
           records.push(marcXmlToIso2709(xmlText));
