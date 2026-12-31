@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoC to Koha Batch Authority (.dat) Tool</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --primary: #1e40af;
+      --primary-hover: #1d4ed8;
+      --success: #166534;
+      --success-bg: #dcfce7;
+      --warn: #854d0e;
+      --warn-bg: #fef9c3;
+      --danger: #991b1b;
+      --danger-bg: #fee2e2;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+    }
+
+    header h1 { margin: 0 0 0.25rem; font-size: 1.65rem; }
+    header p { margin: 0 0 1.5rem; color: var(--muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 780px) {
+      .grid-controls { grid-template-columns: 1fr 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 0.25rem;
+    }
+
+    textarea, select, input[type="number"], input[type="file"] {
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea {
+      min-height: 140px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      resize: vertical;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.85rem;
+    }
+
+    button {
+      padding: 0.55rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success {
+      background: #15803d;
+      color: #fff;
+      border-color: #15803d;
+    }
+    .btn-success:hover:not(:disabled) { background: #166534; }
+
+    .progress-wrap {
+      flex: 1;
+      min-width: 220px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+      margin-top: 0.25rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 0.65rem 0.6rem;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-err { background: var(--danger-bg); color: var(--danger); }
+
+    .small { font-size: 0.78rem; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>LoC Batch Authority Checker &rarr; Koha <code>.dat</code> Exporter</h1>
+      <p>Batch-search the Library of Congress <code>suggest2</code> API, verify matches, and export ISO 2709 MARC-21 (<code>.dat</code>) for Koha ILS.</p>
+    </header>
+
+    <section class="card">
+      <div class="grid-controls">
+        <div>
+          <label for="scheme">Authority Scheme</label>
+          <select id="scheme">
+            <option value="https://id.loc.gov/authorities/names">Names (LCNAF)</option>
+            <option value="https://id.loc.gov/authorities/subjects">Subjects (LCSH)</option>
+            <option value="https://id.loc.gov/authorities/genreForms">Genre/Forms (LCGFT)</option>
+            <option value="https://id.loc.gov/authorities/childrensSubjects">Children's Subjects</option>
+            <option value="https://id.loc.gov/authorities/performanceMediums">Performance Mediums</option>
+            <option value="https://id.loc.gov/authorities/demographicTerms">Demographic Terms</option>
+          </select>
+        </div>
+        <div>
+          <label for="searchtype">Match Mode</label>
+          <select id="searchtype">
+            <option value="leftanchored">Left-Anchored</option>
+            <option value="keyword">Keyword</option>
+          </select>
+        </div>
+        <div>
+          <label for="delayMs">Delay Between Requests (ms)</label>
+          <input id="delayMs" type="number" min="100" step="50" value="250" />
+        </div>
+        <div>
+          <label for="fileInput">Or Upload .txt / .csv</label>
+          <input id="fileInput" type="file" accept=".txt,.csv" />
+        </div>
+      </div>
+
+      <label for="terms">Terms to Check (one per line)</label>
+      <textarea id="terms" placeholder="Twain, Mark&#10;Morrison, Toni&#10;Climate change&#10;Jazz"></textarea>
+
+      <div class="actions">
+        <button id="checkBtn" class="btn-primary">Batch Check LoC</button>
+        <button id="stopBtn" disabled>Stop</button>
+        <button id="exportDatBtn" class="btn-success" disabled>Download Selected as .dat (MARC-21)</button>
+        <button id="exportCsvBtn" disabled>Download Match Report (.csv)</button>
+        <div class="progress-wrap">
+          <span id="statusText">Ready. Paste terms and click "Batch Check LoC".</span>
+          <progress id="progressBar" value="0" max="100" hidden></progress>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 36px;"><input type="checkbox" id="toggleAll" title="Select/Deselect All" /></th>
+              <th style="width: 22%;">Input Term</th>
+              <th style="width: 110px;">Status</th>
+              <th>Matched Authority (pick alternative if needed)</th>
+              <th style="width: 110px;">Token</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr><td colspan="5" class="small" style="text-align:center; padding:1.5rem;">No batch results yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const termsEl = document.getElementById("terms");
+    const schemeEl = document.getElementById("scheme");
+    const searchTypeEl = document.getElementById("searchtype");
+    const delayEl = document.getElementById("delayMs");
+    const fileInput = document.getElementById("fileInput");
+    const checkBtn = document.getElementById("checkBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const exportDatBtn = document.getElementById("exportDatBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const statusText = document.getElementById("statusText");
+    const progressBar = document.getElementById("progressBar");
+    const resultsBody = document.getElementById("resultsBody");
+    const toggleAll = document.getElementById("toggleAll");
+
+    let rows = [];
+    let stopRequested = false;
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const esc = (s) => String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      // For CSVs, take the first column and skip a simple header if present
+      const lines = text.split(/\r?\n/).map((line) => {
+        const firstCol = line.split(",")[0].replace(/^"|"$/g, "").trim();
+        return firstCol;
+      }).filter(Boolean);
+      termsEl.value = lines.join("\n");
+    });
+
+    function updateExportButtons() {
+      const anySelected = rows.some((r) => r.selected && r.selectedHit);
+      exportDatBtn.disabled = !anySelected;
+      exportCsvBtn.disabled = rows.length === 0;
+    }
+
+    function renderTable() {
+      if (!rows.length) {
+        resultsBody.innerHTML = `<tr><td colspan="5" class="small" style="text-align:center; padding:1.5rem;">No batch results yet.</td></tr>`;
+        updateExportButtons();
+        return;
+      }
+
+      resultsBody.innerHTML = rows.map((row, idx) => {
+        let badge = `<span class="badge badge-err">No match</span>`;
+        if (row.status === "exact") badge = `<span class="badge badge-ok">Exact</span>`;
+        else if (row.status === "matched") badge = `<span class="badge badge-warn">Review</span>`;
+        else if (row.status === "error") badge = `<span class="badge badge-err">Error</span>`;
+
+        const selectHtml = row.hits.length
+          ? `<select data-idx="${idx}" class="hit-select">
+              ${row.hits.map((h, hi) => `
+                <option value="${hi}" ${row.selectedHit?.uri === h.uri ? "selected" : ""}>
+                  ${esc(h.aLabel || h.vLabel)} (${esc(h.token)})
+                </option>
+              `).join("")}
+            </select>`
+          : `<span class="small">${esc(row.error || "No LoC authority found")}</span>`;
+
+        const tokenHtml = row.selectedHit
+          ? `<a href="${esc(row.selectedHit.uri)}" target="_blank" rel="noopener noreferrer">${esc(row.selectedHit.token)}</a>`
+          : "—";
+
+        return `
+          <tr>
+            <td><input type="checkbox" class="row-check" data-idx="${idx}" ${row.selected ? "checked" : ""} ${row.selectedHit ? "" : "disabled"} /></td>
+            <td><strong>${esc(row.term)}</strong></td>
+            <td>${badge}</td>
+            <td>${selectHtml}</td>
+            <td>${tokenHtml}</td>
+          </tr>
+        `;
+      }).join("");
+
+      resultsBody.querySelectorAll(".row-check").forEach((cb) => {
+        cb.addEventListener("change", (e) => {
+          rows[Number(e.target.dataset.idx)].selected = e.target.checked;
+          updateExportButtons();
+        });
+      });
+
+      resultsBody.querySelectorAll(".hit-select").forEach((sel) => {
+        sel.addEventListener("change", (e) => {
+          const r = rows[Number(e.target.dataset.idx)];
+          r.selectedHit = r.hits[Number(e.target.value)];
+          renderTable();
+        });
+      });
+
+      updateExportButtons();
+    }
+
+    toggleAll.addEventListener("change", () => {
+      rows.forEach((r) => {
+        if (r.selectedHit) r.selected = toggleAll.checked;
+      });
+      renderTable();
+    });
+
+    checkBtn.addEventListener("click", async () => {
+      const terms = termsEl.value.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+      if (!terms.length) return;
+
+      rows = [];
+      stopRequested = false;
+      checkBtn.disabled = true;
+      stopBtn.disabled = false;
+      exportDatBtn.disabled = true;
+      progressBar.hidden = false;
+      progressBar.max = terms.length;
+      progressBar.value = 0;
+
+      const base = schemeEl.value.replace(/\/$/, "");
+      const delay = Math.max(100, Number(delayEl.value) || 250);
+
+      for (let i = 0; i < terms.length; i++) {
+        if (stopRequested) break;
+        const term = terms[i];
+        statusText.textContent = `Checking ${i + 1} of ${terms.length}: ${term}`;
+
+        const url = new URL(`${base}/suggest2/`);
+        url.searchParams.set("q", term);
+        url.searchParams.set("searchtype", searchTypeEl.value);
+        url.searchParams.set("count", "5");
+
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const hits = Array.isArray(data.hits) ? data.hits : [];
+          const top = hits[0] || null;
+          const isExact = top && (top.aLabel || "").toLowerCase() === term.toLowerCase();
+
+          rows.push({
+            term,
+            hits,
+            selectedHit: top,
+            selected: Boolean(top),
+            status: !top ? "none" : isExact ? "exact" : "matched",
+            error: ""
+          });
+        } catch (err) {
+          rows.push({ term, hits: [], selectedHit: null, selected: false, status: "error", error: err.message });
+        }
+
+        progressBar.value = i + 1;
+        renderTable();
+        if (i < terms.length - 1 && !stopRequested) await sleep(delay);
+      }
+
+      statusText.textContent = stopRequested
+        ? `Stopped after ${rows.length} of ${terms.length} terms.`
+        : `Done! Checked ${rows.length} term(s).`;
+      checkBtn.disabled = false;
+      stopBtn.disabled = true;
+      updateExportButtons();
+    });
+
+    stopBtn.addEventListener("click", () => { stopRequested = true; });
+
+    // --- MARCXML -> ISO 2709 (.dat) Binary Converter ---
+    const encoder = new TextEncoder();
+    const FT = 0x1e; // Field terminator
+    const RT = 0x1d; // Record terminator
+    const US = 0x1f; // Subfield delimiter
+
+    function concatBytes(arrays) {
+      const total = arrays.reduce((sum, a) => sum + a.length, 0);
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const arr of arrays) {
+        out.set(arr, offset);
+        offset += arr.length;
+      }
+      return out;
+    }
+
+    function marcXmlToIso2709(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const recordEl = doc.querySelector("record");
+      if (!recordEl) throw new Error("No <record> element in MARCXML");
+
+      const leaderText = (recordEl.querySelector("leader")?.textContent || "00000nz  a2200000n  4500")
+        .padEnd(24, " ").slice(0, 24);
+
+      const dirParts = [];
+      const fieldParts = [];
+      let currentPos = 0;
+
+      // Control fields (001–009)
+      recordEl.querySelectorAll("controlfield").forEach((cf) => {
+        const tag = (cf.getAttribute("tag") || "000").padStart(3, "0").slice(0, 3);
+        const bytes = concatBytes([encoder.encode(cf.textContent || ""), new Uint8Array([FT])]);
+        const entry = tag + String(bytes.length).padStart(4, "0") + String(currentPos).padStart(5, "0");
+        dirParts.push(encoder.encode(entry));
+        fieldParts.push(bytes);
+        currentPos += bytes.length;
+      });
+
+      // Data fields (010–999)
+      recordEl.querySelectorAll("datafield").forEach((df) => {
+        const tag = (df.getAttribute("tag") || "000").padStart(3, "0").slice(0, 3);
+        const ind1 = (df.getAttribute("ind1") || " ").slice(0, 1);
+        const ind2 = (df.getAttribute("ind2") || " ").slice(0, 1);
+        const chunks = [encoder.encode(ind1 + ind2)];
+
+        df.querySelectorAll("subfield").forEach((sf) => {
+          const code = (sf.getAttribute("code") || "a").slice(0, 1);
+          chunks.push(new Uint8Array([US]), encoder.encode(code + (sf.textContent || "")));
+        });
+        chunks.push(new Uint8Array([FT]));
+
+        const bytes = concatBytes(chunks);
+        const entry = tag + String(bytes.length).padStart(4, "0") + String(currentPos).padStart(5, "0");
+        dirParts.push(encoder.encode(entry));
+        fieldParts.push(bytes);
+        currentPos += bytes.length;
+      });
+
+      const dirBytes = concatBytes([...dirParts, new Uint8Array([FT])]);
+      const dataBytes = concatBytes([...fieldParts, new Uint8Array([RT])]);
+      const baseAddress = 24 + dirBytes.length;
+      const recordLength = baseAddress + dataBytes.length;
+
+      // Update Leader length (pos 0-4), encoding (pos 9 = 'a' UTF-8), and base address (pos 12-16)
+      const leaderStr =
+        String(recordLength).padStart(5, "0") +
+        leaderText.slice(5, 9) +
+        "a" +
+        leaderText.slice(10, 12) +
+        String(baseAddress).padStart(5, "0") +
+        leaderText.slice(17, 24);
+
+      return concatBytes([encoder.encode(leaderStr), dirBytes, dataBytes]);
+    }
+
+    exportDatBtn.addEventListener("click", async () => {
+      const selectedRows = rows.filter((r) => r.selected && r.selectedHit);
+      if (!selectedRows.length) return;
+
+      exportDatBtn.disabled = true;
+      progressBar.hidden = false;
+      progressBar.max = selectedRows.length;
+      progressBar.value = 0;
+
+      const records = [];
+      const delay = Math.max(100, Number(delayEl.value) || 250);
+      let failed = 0;
+
+      for (let i = 0; i < selectedRows.length; i++) {
+        const hit = selectedRows[i].selectedHit;
+        statusText.textContent = `Fetching MARCXML ${i + 1} of ${selectedRows.length}: ${hit.token}`;
+        try {
+          const res = await fetch(`${hit.uri}.marcxml`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const xmlText = await res.text();
+          records.push(marcXmlToIso2709(xmlText));
+        } catch (err) {
+          failed++;
+          console.error(`Failed ${hit.uri}:`, err);
+        }
+        progressBar.value = i + 1;
+        if (i < selectedRows.length - 1) await sleep(delay);
+      }
+
+      if (records.length) {
+        const blob = new Blob([concatBytes(records)], { type: "application/octet-stream" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `loc-authorities-${new Date().toISOString().slice(0, 10)}.dat`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      statusText.textContent = `Exported ${records.length} authority record(s) to .dat` +
+        (failed ? ` (${failed} failed — see console).` : ".");
+      exportDatBtn.disabled = false;
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      const csvRows = [
+        ["Input Term", "Status", "Matched Label", "Token", "URI", "Selected"]
+          .map((c) => `"${c}"`).join(",")
+      ];
+      rows.forEach((r) => {
+        csvRows.push([
+          r.term,
+          r.status,
+          r.selectedHit?.aLabel || r.selectedHit?.vLabel || "",
+          r.selectedHit?.token || "",
+          r.selectedHit?.uri || "",
+          r.selected ? "yes" : "no"
+        ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      });
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `loc-batch-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  </script>
+</body>
+</html>
