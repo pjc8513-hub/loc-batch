@@ -367,7 +367,10 @@
           const res = await fetch(url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const hits = Array.isArray(data.hits) ? data.hits : [];
+          const hits = (Array.isArray(data.hits) ? data.hits : []).map((hit) => ({
+            ...hit,
+            uri: hit.uri?.replace(/^http:\/\/id\.loc\.gov(?=\/|$)/i, "https://id.loc.gov")
+          }));
           const top = hits[0] || null;
           const isExact = top && (top.aLabel || "").toLowerCase() === term.toLowerCase();
 
